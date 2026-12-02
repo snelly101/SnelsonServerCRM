@@ -2,7 +2,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { billingDiscrepancies, contracts, ninjaDevices, pax8Subscriptions, type InvoiceDraftLine } from "@/db/schema";
 import { previewBillingRun, type BillingRunRow } from "./billing-run";
-import { serviceRegisterRows } from "./service-register";
+import { serviceRegisterRows, type RegisterRow } from "./service-register";
 
 /**
  * The billing workspace: the billing run enriched with what finance needs to
@@ -98,15 +98,22 @@ export function explainDifference(current: InvoiceDraftLine[], previous: Invoice
   return [...new Set(reasons)];
 }
 
-export async function billingWorkspace(asOf: string, currency: string): Promise<{ rows: WorkspaceRow[]; summary: WorkspaceSummary }> {
-  const run = await previewBillingRun(asOf);
+/**
+ * What a caller already holds, so a page that needs the run and the register
+ * for several things computes each once: `run` and `register` are reused when
+ * given; `companyId` scopes everything to one customer (the company page).
+ */
+export type BillingShared = { run?: BillingRunRow[]; register?: RegisterRow[]; companyId?: string };
+
+export async function billingWorkspace(asOf: string, currency: string, shared: BillingShared = {}): Promise<{ rows: WorkspaceRow[]; summary: WorkspaceSummary }> {
+  const run = shared.run ?? (await previewBillingRun(asOf, { companyId: shared.companyId }));
   const companyIds = [...new Set(run.map((r) => r.companyId))];
   const [register, discrepancies, pax8Fresh, ninjaFresh, renewals] = await Promise.all([
-    serviceRegisterRows(null),
+    shared.register ?? serviceRegisterRows(shared.companyId ? [shared.companyId] : null),
     companyIds.length ? db.select({ companyId: billingDiscrepancies.companyId, n: sql<number>`count(*)`.mapWith(Number), unbilled: sql<number>`coalesce(sum(case when difference > 0 then difference * coalesce(unit_price, 0) else 0 end), 0)`.mapWith(Number) }).from(billingDiscrepancies).where(and(inArray(billingDiscrepancies.companyId, companyIds), eq(billingDiscrepancies.status, "open"))).groupBy(billingDiscrepancies.companyId) : Promise.resolve([]),
     companyIds.length ? db.select({ companyId: pax8Subscriptions.companyId, latest: sql<Date | null>`max(fetched_at)` }).from(pax8Subscriptions).where(inArray(pax8Subscriptions.companyId, companyIds)).groupBy(pax8Subscriptions.companyId) : Promise.resolve([]),
     companyIds.length ? db.select({ companyId: ninjaDevices.companyId, latest: sql<Date | null>`max(fetched_at)` }).from(ninjaDevices).where(inArray(ninjaDevices.companyId, companyIds)).groupBy(ninjaDevices.companyId) : Promise.resolve([]),
-    db.select({ id: contracts.id, companyId: contracts.companyId, renewalDate: contracts.renewalDate, noticePeriodDays: contracts.noticePeriodDays }).from(contracts).where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), sql`${contracts.renewalDate} is not null`)),
+    db.select({ id: contracts.id, companyId: contracts.companyId, renewalDate: contracts.renewalDate, noticePeriodDays: contracts.noticePeriodDays }).from(contracts).where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), sql`${contracts.renewalDate} is not null`, shared.companyId ? eq(contracts.companyId, shared.companyId) : undefined)),
   ]);
   const discByCompany = new Map(discrepancies.map((d) => [d.companyId, d]));
   const stalePax8 = new Set(pax8Fresh.filter((p) => p.latest && Date.now() - new Date(p.latest).getTime() > STALE_MS).map((p) => p.companyId!));

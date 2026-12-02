@@ -2,7 +2,7 @@ import { and, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { invoiceDrafts, type InvoiceDraftLine } from "@/db/schema";
 import { audit } from "@/lib/audit";
-import { getLink } from "./integrations";
+import { linkedLocalIds } from "./integrations";
 import { approveAndCreateInvoice, listInvoiceDrafts } from "./xero";
 import { explainDifference } from "./billing-workspace";
 
@@ -60,14 +60,12 @@ async function previousDrafts(rows: { id: string; companyId: string; contractId:
   return out;
 }
 
-export async function reviewPendingDrafts(currency: string): Promise<DraftReviewRow[]> {
-  const all = await listInvoiceDrafts("all");
-  const pending = all.filter((d) => d.status === "draft" || d.status === "failed" || d.status === "approved");
-  const [previous, links] = await Promise.all([previousDrafts(pending), Promise.all([...new Set(pending.map((d) => d.companyId))].map(async (id) => [id, Boolean(await getLink("xero", "company", id))] as const))]);
-  const linked = new Map(links);
+export async function reviewPendingDrafts(currency: string, opts: { companyId?: string } = {}): Promise<DraftReviewRow[]> {
+  const pending = await listInvoiceDrafts("pending", { companyId: opts.companyId });
+  const [previous, linked] = await Promise.all([previousDrafts(pending), linkedLocalIds("xero", "company", pending.map((d) => d.companyId))]);
   return pending.map((d) => {
     const flags: string[] = [];
-    const xeroLinked = linked.get(d.companyId) ?? false;
+    const xeroLinked = linked.has(d.companyId);
     const prev = previous.get(d.id) ?? null;
     const fromContracts = Boolean(d.contractId || d.contractIds?.length);
     if (!fromContracts) flags.push(d.opportunityId ? "Prepared from a proposal, not a contract" : "Hand-prepared draft");

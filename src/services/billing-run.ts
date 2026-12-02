@@ -4,7 +4,7 @@ import { companies, contractLines, contracts, type InvoiceDraftLine } from "@/db
 import { audit } from "@/lib/audit";
 import { ActionError } from "@/lib/action-result";
 import { billingPeriodFor, PERIOD_MONTHS, type BillingPeriod } from "@/lib/billing";
-import { getLink } from "./integrations";
+import { linkedLocalIds } from "./integrations";
 import { prepareInvoiceDraft } from "./xero";
 import { lineChangesFor } from "./contracts";
 import { buildLinesForItems, coveringDraft, draftLineEntries, isRecurring, planItems, type PlannedItem, uninvoicedOneOffs, buildOneOffLines } from "./billing-coverage";
@@ -56,16 +56,18 @@ export type BillingRunRow = {
   skipReason: string | null;
 };
 
-export async function previewBillingRun(asOf: string): Promise<BillingRunRow[]> {
+/** `opts.companyId` limits the preview to one customer's agreements (the company page); everything else is computed the same way. */
+export async function previewBillingRun(asOf: string, opts: { companyId?: string } = {}): Promise<BillingRunRow[]> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(asOf)) throw new ActionError("Run date must be YYYY-MM-DD.");
   const rows = await db
     .select({ contract: contracts, companyName: companies.name })
     .from(contracts)
     .innerJoin(companies, eq(companies.id, contracts.companyId))
-    .where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), isNull(companies.archivedAt)))
+    .where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), isNull(companies.archivedAt), opts.companyId ? eq(contracts.companyId, opts.companyId) : undefined))
     .orderBy(companies.name, contracts.name);
   if (!rows.length) return [];
   const ids = rows.map((r) => r.contract.id);
+  const xeroLinkedCompanies = await linkedLocalIds("xero", "company", rows.map((r) => r.contract.companyId));
   const [lines, history, entriesByContract] = await Promise.all([db.select().from(contractLines).where(inArray(contractLines.contractId, ids)).orderBy(contractLines.sortOrder), lineChangesFor(ids), draftLineEntries(ids)]);
   const out: BillingRunRow[] = [];
   for (const r of rows) {
@@ -80,7 +82,8 @@ export async function previewBillingRun(asOf: string): Promise<BillingRunRow[]> 
     // A line whose quantity is still 0 for the whole period (it starts later) puts nothing on the draft and is not due yet.
     const items = planned.filter((i) => builtAllPlanned.some((l) => l.contractLineId === i.lineId));
     const startsLater = planned.length > 0 && items.length === 0;
-    const built = items.length ? await buildLinesForItems(c, cl, items, entries, "", "", history) : [];
+    // The items dropped are exactly those that built nothing, so the lines already built are the lines of the kept items.
+    const built = builtAllPlanned;
     const oneOffLines = uninvoicedOneOffs(cl, entries);
     const oneOffs = oneOffLines.map((l) => ({ lineId: l.id, description: l.description, amount: Math.round(Number(l.quantity) * Number(l.unitPrice) * 100) / 100 }));
     const oneOffNet = Math.round(oneOffs.reduce((a, o) => a + o.amount, 0) * 100) / 100;
@@ -103,7 +106,7 @@ export async function previewBillingRun(asOf: string): Promise<BillingRunRow[]> 
       if (pick) previous = { draftId: pick[0], ...pick[1], net: Math.round(pick[1].lines.reduce((a, l) => a + l.quantity * l.unitAmount, 0) * 100) / 100 };
     }
     const existing = covering ? { id: covering.draftId, reference: covering.draftId, status: covering.status } : null;
-    const xeroLinked = Boolean(await getLink("xero", "company", c.companyId));
+    const xeroLinked = xeroLinkedCompanies.has(c.companyId);
     // A contract with nothing recurring to bill still has a row when one-off lines wait to be invoiced (once the contract has started).
     const recurringSkip = !PERIOD_MONTHS[c.billingFrequency]
       ? "one-off contract: nothing recurs"

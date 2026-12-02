@@ -46,6 +46,7 @@ import { companyHostingOverview } from "@/services/twentyi";
 import { companySubscriptionOverview } from "@/services/pax8";
 import { companyBilling } from "@/services/company-billing";
 import { companyBillingPicture } from "@/services/billing-picture";
+import { serviceRegisterRows } from "@/services/service-register";
 import { contractOptionsFor } from "@/services/contracts";
 import { productOptions } from "@/services/lookups";
 import { CompanyBillingTab } from "./billing-tab";
@@ -136,8 +137,9 @@ export default async function CompanyPage({
   ]);
   if (!company) notFound();
   // The Billing tab joins this customer's slice of the Billing area; computed only when it is shown or its count is wanted.
-  const billing = can(me.role, "contract.read") ? await companyBilling(id) : null;
-  const picture = await companyBillingPicture(id);
+  // One register for this customer feeds both; nothing here looks at any other customer.
+  const register = await serviceRegisterRows([id]);
+  const [billing, picture] = await Promise.all([can(me.role, "contract.read") ? companyBilling(id, undefined, { register }) : Promise.resolve(null), companyBillingPicture(id, undefined, { register })]);
   const matching = can(me.role, "contract.write") ? { contracts: (await contractOptionsFor([id])).get(id) ?? [], products: await productOptions() } : { contracts: [], products: [] };
   const vaultCaps = await resolveCapabilities(me.id, me.role, id);
   const vault = vaultCaps.list

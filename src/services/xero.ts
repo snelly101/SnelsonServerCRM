@@ -914,14 +914,15 @@ export async function companyFinancialSummary(companyId: string) {
   return { link, xeroContact: mirror ?? null, ...agg, invoices: invoices.rows, drafts };
 }
 
-export async function listInvoiceDrafts(status?: string) {
+/** `status` "pending" means still awaiting creation in Xero (draft, failed or approval in progress); `companyId` limits it to one customer. */
+export async function listInvoiceDrafts(status?: string, opts: { companyId?: string } = {}) {
   const rows = await db
     .select({ draft: invoiceDrafts, companyName: companies.name, contractName: contracts.name, opportunityTitle: opportunities.title })
     .from(invoiceDrafts)
     .innerJoin(companies, eq(companies.id, invoiceDrafts.companyId))
     .leftJoin(contracts, eq(contracts.id, invoiceDrafts.contractId))
     .leftJoin(opportunities, eq(opportunities.id, invoiceDrafts.opportunityId))
-    .where(status && status !== "all" ? eq(invoiceDrafts.status, status as "draft") : undefined)
+    .where(and(status === "pending" ? inArray(invoiceDrafts.status, ["draft", "failed", "approved"]) : status && status !== "all" ? eq(invoiceDrafts.status, status as "draft") : undefined, opts.companyId ? eq(invoiceDrafts.companyId, opts.companyId) : undefined))
     .orderBy(desc(invoiceDrafts.createdAt))
     .limit(200);
   const out = rows.map((r) => ({ ...r.draft, companyName: r.companyName, contractName: r.contractName, opportunityTitle: r.opportunityTitle, stale: false }));
