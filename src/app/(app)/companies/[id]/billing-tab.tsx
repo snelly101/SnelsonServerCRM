@@ -25,7 +25,7 @@ import type { companyHostingOverview } from "@/services/twentyi";
 
 const TONE: Record<string, string> = { red: "red", amber: "amber", slate: "slate" };
 const STATUS_TONE: Record<string, string> = { ready: "green", review: "amber", blocked: "red", nothing: "slate" };
-const STATUS_LABEL: Record<string, string> = { ready: "ready", review: "needs review", blocked: "blocked", nothing: "nothing due" };
+const STATUS_LABEL: Record<string, string> = { ready: "ready", review: "changed", blocked: "blocked", nothing: "nothing due" };
 
 type Props = {
   companyId: string;
@@ -122,7 +122,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
               actions={
                 <span className="flex items-center gap-2 text-xs">
                   {r && r.status !== "nothing" && (
-                    <span title={[...r.reasons, ...r.blockers, ...r.attention].join("\n")}>
+                    <span title={[...r.reasons, ...r.blockers, ...r.attention, ...r.notes].join("\n")}>
                       <Badge tone={STATUS_TONE[r.status]}>next run: {STATUS_LABEL[r.status]} · {fmtMoney(r.net, c)}</Badge>
                     </span>
                   )}

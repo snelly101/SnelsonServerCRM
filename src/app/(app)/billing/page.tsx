@@ -50,8 +50,8 @@ export default async function BillingAttentionPage({ searchParams }: { searchPar
       {conn.demo && <Alert tone="warn" title="Demo data">Invoices, payments and supplier data here are synthetic.</Alert>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <Link href="/billing/run?step=prepare"><Stat label={`${month} run`} value={fmtMoney(q.workspace.expected, c)} hint={`${q.workspace.ready} ready · ${q.workspace.review} review · ${q.workspace.blocked} blocked`} tone={q.workspace.blocked ? "warn" : "default"} /></Link>
-        <Link href="/billing/run?step=approve"><Stat label="Drafts to approve" value={q.drafts.total} hint={`${q.drafts.unchanged} unchanged, one click`} tone={q.drafts.total - q.drafts.unchanged > 0 ? "warn" : "default"} /></Link>
+        <Link href="/billing/run"><Stat label={`${month} run`} value={fmtMoney(q.workspace.expected, c)} hint={`${q.workspace.ready} ready · ${q.workspace.review} review · ${q.workspace.blocked} blocked`} tone={q.workspace.blocked ? "warn" : "default"} /></Link>
+        <Link href="/billing/run"><Stat label="Drafts to approve" value={q.drafts.total} hint={`${q.drafts.unchanged} unchanged, one click`} tone={q.drafts.total - q.drafts.unchanged > 0 ? "warn" : "default"} /></Link>
         <Stat label="Needs attention" value={q.actionable} hint={`${q.red} now · ${q.actionable - q.red} this run`} tone={q.red ? "danger" : q.actionable ? "warn" : "good"} />
         <Link href="/billing/invoices?overdue=1"><Stat label="Overdue in Xero" value={fmtMoney(totals.overdue, c)} hint={`${totals.overdueCount} invoice${totals.overdueCount === 1 ? "" : "s"} · ${fmtMoney(totals.outstanding, c)} outstanding`} tone={totals.overdue > 0 ? "danger" : "default"} /></Link>
         <Link href="/billing/services?state=unmapped"><Stat label="Unmapped services" value={q.workspace.unmappedServices} hint={q.workspace.potentialMissed ? `≈ ${fmtMoney(q.workspace.potentialMissed, c)}/month supplier cost` : "nothing possibly missed"} tone={q.workspace.unmappedServices ? "warn" : "default"} /></Link>

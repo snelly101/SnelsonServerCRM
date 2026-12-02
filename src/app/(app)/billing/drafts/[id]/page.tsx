@@ -31,7 +31,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
   return (
     <>
       <PageHeader
-        breadcrumbs={[{ label: "Monthly run", href: "/billing/run?step=approve" }, { label: draft.reference }]}
+        breadcrumbs={[{ label: "Monthly run", href: "/billing/run" }, { label: draft.reference }]}
         title={
           <span className="flex items-center gap-2">
             Draft invoice {draft.reference} <Badge tone={draft.status === "created" ? "green" : draft.status === "failed" ? "red" : draft.status === "approved" ? "blue" : "slate"}>{draft.status}</Badge>

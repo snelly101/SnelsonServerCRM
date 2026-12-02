@@ -49,12 +49,12 @@ export async function companyBilling(companyId: string, asOf = new Date().toISOS
   if (overdueRenewals.length) next.push({ label: `Renewal decision overdue for ${overdueRenewals.map((r) => r.contractName).join(", ")}`, detail: `Decision was due ${overdueRenewals[0].decideBy}; record the customer's decision or prepare an amendment.`, href: `/contracts/${overdueRenewals[0].contractId}`, tone: "red" });
   const ready = rows.filter((r) => r.status === "ready");
   const review = rows.filter((r) => r.status === "review");
-  if (ready.length) next.push({ label: `Prepare ${ready.length} ready agreement${ready.length === 1 ? "" : "s"}`, detail: `${money(ready.reduce((a, r) => a + r.net, 0))} due this run, same as last time.`, href: "/billing/run?step=prepare", tone: "amber" });
-  if (review.length) next.push({ label: `Review ${review.length} agreement${review.length === 1 ? "" : "s"} before preparing`, detail: review.flatMap((r) => r.attention).slice(0, 3).join("; "), href: "/billing/run?step=prepare", tone: "amber" });
+  if (ready.length) next.push({ label: `Send ${ready.length} ready agreement${ready.length === 1 ? "" : "s"} to Xero`, detail: `${money(ready.reduce((a, r) => a + r.net, 0))} due this run, same as last time.`, href: "/billing/run", tone: "amber" });
+  if (review.length) next.push({ label: `Check ${review.length} changed agreement${review.length === 1 ? "" : "s"} before sending`, detail: review.flatMap((r) => r.attention).slice(0, 3).join("; "), href: "/billing/run", tone: "amber" });
   const unchanged = pending.filter((d) => d.verdict === "unchanged");
-  if (unchanged.length) next.push({ label: `Approve ${unchanged.length} unchanged draft${unchanged.length === 1 ? "" : "s"}`, detail: unchanged.map((d) => d.reference).join(", "), href: "/billing/run?step=approve", tone: "amber" });
+  if (unchanged.length) next.push({ label: `Send ${unchanged.length} prepared draft${unchanged.length === 1 ? "" : "s"} to Xero`, detail: unchanged.map((d) => d.reference).join(", "), href: "/billing/run", tone: "amber" });
   const exceptions = pending.filter((d) => d.verdict !== "unchanged" && d.status !== "failed");
-  if (exceptions.length) next.push({ label: `Review ${exceptions.length} draft exception${exceptions.length === 1 ? "" : "s"}`, detail: exceptions.flatMap((d) => d.flags).slice(0, 3).join("; "), href: `/billing/drafts/${exceptions[0].id}`, tone: "amber" });
+  if (exceptions.length) next.push({ label: `Check ${exceptions.length} changed draft${exceptions.length === 1 ? "" : "s"}`, detail: exceptions.flatMap((d) => d.flags).slice(0, 3).join("; "), href: `/billing/drafts/${exceptions[0].id}`, tone: "amber" });
   if (open.length) next.push({ label: `Resolve ${open.length} count discrepanc${open.length === 1 ? "y" : "ies"}`, detail: open.map((d) => `${d.lineDescription}: contracted ${Number(d.contractedQty)}, observed ${d.observedQty}`).join("; "), href: `/companies/${companyId}?tab=billing#discrepancies`, tone: "amber" });
   if (summary.unmapped) next.push({ label: `Decide ${summary.unmapped} unmapped service${summary.unmapped === 1 ? "" : "s"}`, detail: "Possibly missed revenue until mapped to a line, bundled, free or internal.", href: `/companies/${companyId}?tab=services`, tone: "amber" });
   const due = myRenewals.filter((r) => r.status === "due");

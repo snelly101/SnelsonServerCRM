@@ -8,8 +8,10 @@ import { serviceRegisterRows, type RegisterRow } from "./service-register";
  * The billing workspace: the billing run enriched with what finance needs to
  * decide quickly. For every contract due: the previous comparable amount,
  * plain-language reasons for the difference (from the calculated lines, never
- * guessed), blockers that stop preparation being useful, and attention items
- * that deserve a look before approval. Plus one summary line for the run.
+ * guessed), blockers that stop it going to Xero, and what changed against
+ * the last invoice. Only a change puts a contract in "review"; housekeeping
+ * for the customer (unmatched services, count differences, stale supplier
+ * data) is carried as notes and never holds an invoice back.
  */
 export type WorkspaceStatus = "ready" | "review" | "blocked" | "nothing";
 
@@ -19,7 +21,10 @@ export type WorkspaceRow = BillingRunRow & {
   delta: number | null;
   reasons: string[];
   blockers: string[];
+  /** What makes this invoice different from the last one, or a first one: the only things that ask for a look before sending. */
   attention: string[];
+  /** Housekeeping for the customer that does not change this invoice (unmatched services, count differences, stale supplier data). Shown, never a reason to hold the invoice. */
+  notes: string[];
 };
 
 export type WorkspaceSummary = {
@@ -137,16 +142,18 @@ export async function billingWorkspace(asOf: string, currency: string, shared: B
   const rows: WorkspaceRow[] = run.map((r) => {
     const blockers: string[] = [];
     const attention: string[] = [];
+    const notes: string[] = [];
     if (r.skipReason && !r.items.length) {
-      return { ...r, status: "nothing", delta: null, reasons: [], blockers: [], attention: [] };
+      return { ...r, status: "nothing", delta: null, reasons: [], blockers: [], attention: [], notes: [] };
     }
     if (!r.xeroLinked) blockers.push("Company not linked to a Xero contact");
+    // Housekeeping: worth sorting out, but the invoice is built from the agreed quantities and dated history either way.
     const disc = discByCompany.get(r.companyId);
-    if (disc) attention.push(`${disc.n} open licence/device discrepanc${disc.n === 1 ? "y" : "ies"}${disc.unbilled ? ` (≈ ${money(disc.unbilled, currency)} unbilled per period)` : ""}`);
+    if (disc) notes.push(`${disc.n} open licence/device count difference${disc.n === 1 ? "" : "s"}${disc.unbilled ? ` (≈ ${money(disc.unbilled, currency)} unbilled per period)` : ""}`);
     const unmapped = unmappedByCompany.get(r.companyId);
-    if (unmapped) attention.push(`${unmapped.n} service${unmapped.n === 1 ? "" : "s"} without commercial coverage${unmapped.cost ? ` (≈ ${money(unmapped.cost, currency)}/month cost)` : ""}`);
-    if (stalePax8.has(r.companyId)) attention.push("Pax8 data is stale (last fetched more than 3 hours ago)");
-    if (staleNinja.has(r.companyId)) attention.push("NinjaOne data is stale (last fetched more than 3 hours ago)");
+    if (unmapped) notes.push(`${unmapped.n} service${unmapped.n === 1 ? "" : "s"} not matched to a charge${unmapped.cost ? ` (≈ ${money(unmapped.cost, currency)}/month cost)` : ""}`);
+    if (stalePax8.has(r.companyId)) notes.push("Pax8 data last fetched more than 3 hours ago");
+    if (staleNinja.has(r.companyId)) notes.push("NinjaOne data last fetched more than 3 hours ago");
     if (r.missedCount) attention.push(`${r.missedCount} missed period${r.missedCount === 1 ? "" : "s"} included`);
     if (r.oneOffs.length) attention.push(`${r.oneOffs.length} one-off line${r.oneOffs.length === 1 ? "" : "s"} included (${money(r.oneOffNet, currency)}): ${r.oneOffs.map((o) => o.description).join(", ")}`);
     const ownCycleDue = r.items.filter((i) => i.months !== ({ monthly: 1, quarterly: 3, annual: 12 } as Record<string, number>)[r.billingFrequency]).map((i) => i.description);
@@ -156,7 +163,7 @@ export async function billingWorkspace(asOf: string, currency: string, shared: B
     if (changed) attention.unshift(`${delta! > 0 ? "+" : ""}${money(delta!, currency)} against the previous invoice (${money(r.previous!.net, currency)})`);
     if (!r.previous) attention.push("First invoice from the CRM for this contract");
     const status: WorkspaceStatus = blockers.length ? "blocked" : attention.length ? "review" : "ready";
-    return { ...r, status, delta, reasons, blockers, attention };
+    return { ...r, status, delta, reasons, blockers, attention, notes };
   });
 
   const summary: WorkspaceSummary = {
