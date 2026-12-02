@@ -132,7 +132,7 @@ export default async function Pax8InvoicePage({ params }: { params: Promise<{ id
           {c.companyId && (
             <p className="px-4 py-2 text-[11px] text-slate-500">
               <Link href={`/companies/${c.companyId}?tab=subscriptions`} className="link">
-                Open the customer&apos;s Subscriptions tab
+                Open the customer&apos;s Billing tab
               </Link>{" "}
               to see which contract line bills each subscription.
             </p>

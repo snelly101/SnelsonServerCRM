@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Link2, Plus, Sparkles } from "lucide-react";
+import { Link2, Plus, Sparkles, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Checkbox, Field, Input, Select } from "@/components/ui/form";
@@ -10,7 +10,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useToast } from "@/components/ui/toast";
 import { CoverageForm, type LineOption } from "@/components/service-register";
 import { createLineForServiceAction, setServiceLineAction } from "@/actions/coverage";
-import { suggestLines } from "@/lib/service-suggest";
+import { confident, suggestLines } from "@/lib/service-suggest";
+import { MATCH_SOURCE_LABELS, SERVICE_STATE_LABELS } from "@/lib/billing-model";
 import { fmtMoney } from "@/lib/format";
 import { FREQUENCY_LABELS, PRICING_LABELS } from "@/lib/validation-sales";
 import type { RegisterRow } from "@/services/service-register";
@@ -131,7 +132,26 @@ function ExistingLine({ row, lines, suggestions, onDone }: { row: RegisterRow; l
           {error}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
+        {current && row.matchedBy === "manual" && (
+          <Button
+            variant="ghost"
+            className="mr-auto"
+            loading={pending}
+            title="The service goes back to whatever the matching rules say, or to unmatched"
+            onClick={() =>
+              start(async () => {
+                const r = await setServiceLineAction(row.source, row.rowId, null);
+                if (!r.ok) return setError(r.error);
+                toast(`${row.name} is no longer charged on that line`);
+                onDone();
+                router.refresh();
+              })
+            }
+          >
+            <Unlink className="h-4 w-4" /> Remove the link
+          </Button>
+        )}
         <DialogClose asChild>
           <Button variant="secondary">Cancel</Button>
         </DialogClose>
@@ -318,5 +338,75 @@ function NewLine({ row, contracts, products, currency, onDone }: { row: Register
         </span>
       </div>
     </div>
+  );
+}
+
+export type MatchContext = { lines: LineOption[]; contracts: ContractOption[]; products: CatalogueOption[]; currency: string };
+
+/** One click charges the service on the line the suggestion picked. */
+export function SuggestedButton({ row, line, reason }: { row: RegisterRow; line: LineOption; reason: string }) {
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const toast = useToast();
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      loading={pending}
+      title={`Suggested: ${reason}`}
+      className="max-w-[16rem] text-brand-700"
+      onClick={() =>
+        start(async () => {
+          const r = await setServiceLineAction(row.source, row.rowId, line.id);
+          if (!r.ok) return toast(r.error, "error");
+          toast(`${row.name} charged on ${line.description}; counts re-checked`);
+          router.refresh();
+        })
+      }
+    >
+      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+      <span className="truncate">{line.description}</span>
+    </Button>
+  );
+}
+
+/**
+ * The matching control used wherever a supplied service is shown (the
+ * register, the company Billing tab, an agreement's lines, the Pax8 and 20i
+ * panels): how the service is charged in a line of text, a one-click button
+ * when a line clearly fits, and the Match dialog for everything else. One
+ * control so the same thing is done the same way everywhere.
+ */
+export function ServiceMatchCell({ row, ctx, canEdit, showState = true }: { row: RegisterRow | null | undefined; ctx: MatchContext; canEdit: boolean; showState?: boolean }) {
+  if (!row) return <span className="text-xs text-slate-400">not currently supplied</span>;
+  const open = row.state === "unmapped" || row.state === "investigate";
+  const top = canEdit && !row.pool && open ? suggestLines(row, ctx.lines)[0] : undefined;
+  const topLine = confident(top) ? ctx.lines.find((l) => l.id === top!.lineId) : undefined;
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {showState && (
+        <span className="min-w-0 text-xs">
+          {row.line && (row.state === "charged" || row.state === "bundle") ? (
+            <>
+              <span className="text-slate-800">{row.line.description}</span> <span className="text-slate-500">· {row.line.contractName}</span>
+              {row.state === "bundle" && <span className="text-slate-500"> · bundled</span>}
+              {row.matchedBy && <span className="block text-[11px] text-slate-400">{MATCH_SOURCE_LABELS[row.matchedBy]}</span>}
+            </>
+          ) : (
+            <span className={open ? "text-amber-700" : "text-slate-600"}>{row.state === "unmapped" ? "not charged on a line" : SERVICE_STATE_LABELS[row.state].toLowerCase()}</span>
+          )}
+        </span>
+      )}
+      {row.pool ? (
+        <span className="text-xs text-slate-500">tick “Compare with NinjaOne” on a per-device line</span>
+      ) : (
+        canEdit && (
+          <span className="inline-flex flex-wrap items-center gap-1">
+            {topLine && <SuggestedButton row={row} line={topLine} reason={top!.reason} />}
+            <MatchServiceDialog row={row} lines={ctx.lines} contracts={ctx.contracts} products={ctx.products} currency={ctx.currency} variant={open ? "secondary" : "ghost"} />
+          </span>
+        )
+      )}
+    </span>
   );
 }

@@ -234,7 +234,7 @@ export default async function Pax8Page() {
                 buy price) and the customer price. Only the partner cost is ever
                 treated as cost; the customer price is offered as a starting sell
                 price when a line is created from a subscription. <em>Use as cost</em> on the
-                Subscriptions tab copies the partner cost onto the contract line so margin on
+                Billing tab copies the partner cost onto the contract line so margin on
                 the Contracts page is real. Ordering and cancellations (and
                 quantity changes while that setting is off) stay in the{" "}
                 <Link
@@ -296,7 +296,7 @@ export default async function Pax8Page() {
           currency={settings.currency}
           kind="licence"
         />
-        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">All open licence and device discrepancies, with findings and accepted exceptions, are together in <Link href="/billing" className="link">Billing → Exceptions</Link>.</p>
+        <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">All open licence and device discrepancies, with findings and accepted exceptions, are together in <Link href="/billing/sort-out?group=quantities" className="link">Billing → To sort out</Link>.</p>
       </Card>
 
       <Card title="Pax8 invoices vs Xero bills" className="mt-4">

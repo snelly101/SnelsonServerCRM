@@ -67,13 +67,10 @@ const SECTIONS: { prefix: string; items: SectionItem[] }[] = [
   {
     prefix: "/billing",
     items: [
-      { href: "/billing", label: "Needs attention", exact: true },
-      { href: "/billing/customers", label: "Customers" },
       { href: "/billing/run", label: "Monthly run", also: ["/billing/drafts"], perm: "invoice.prepare" },
-      { href: "/billing/services", label: "Services" },
-      { href: "/billing/renewals", label: "Renewals & pricing" },
+      { href: "/billing/sort-out", label: "To sort out", also: ["/billing/services"] },
+      { href: "/billing/customers", label: "Customers" },
       { href: "/billing/invoices", label: "Invoices" },
-      { href: "/settings/billing", label: "Automation", perm: "settings.read" },
     ],
   },
   {
@@ -101,6 +98,7 @@ const SECTIONS: { prefix: string; items: SectionItem[] }[] = [
     prefix: "/contracts",
     items: [
       { href: "/contracts", label: "Contracts", exact: true },
+      { href: "/contracts/renewals-and-pricing", label: "Renewals & pricing" },
       { href: "/contracts/catalogue", label: "Catalogue" },
     ],
   },

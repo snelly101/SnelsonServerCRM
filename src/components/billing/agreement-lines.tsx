@@ -4,9 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { CoverageDialog } from "@/components/service-register";
 import { ResolveDiscrepancyButton } from "@/app/(app)/devices/discrepancy-dialog";
-import { ServiceLineSelect, type LineOption } from "./service-line-select";
+import type { LineOption } from "@/components/service-register";
+import { ServiceMatchCell, type CatalogueOption, type ContractOption } from "./match-service";
 import { fmtDate, fmtMoney, fmtRelative, type DisplaySettings } from "@/lib/format";
 import { FREQUENCY_LABELS, PRICING_LABELS, REVENUE_LABELS } from "@/lib/validation-sales";
 import { LINE_STATUS_LABELS, MATCH_SOURCE_LABELS } from "@/lib/billing-model";
@@ -21,7 +21,7 @@ const PROVIDER_TONE: Record<string, string> = { pax8: "indigo", twentyi: "teal",
  * the source records, the rule, pending changes and the count check behind
  * an expander, so a charge is explained without leaving the page.
  */
-export function AgreementLines({ agreement, settings, lines, canEdit, canReview, showTotals = true }: { agreement: AgreementView; settings: DisplaySettings & { currency: string }; lines: LineOption[]; canEdit: boolean; canReview: boolean; showTotals?: boolean }) {
+export function AgreementLines({ agreement, settings, lines, canEdit, canReview, showTotals = true, matching = { contracts: [], products: [] } }: { agreement: AgreementView; settings: DisplaySettings & { currency: string }; lines: LineOption[]; canEdit: boolean; canReview: boolean; showTotals?: boolean; matching?: { contracts: ContractOption[]; products: CatalogueOption[] } }) {
   const c = settings.currency;
   const [open, setOpen] = useState<Set<string>>(() => new Set(agreement.lines.filter((l) => l.status === "count_differs" || l.status === "proposed_change").map((l) => l.id)));
   const toggle = (id: string) => setOpen((s) => {
@@ -52,7 +52,7 @@ export function AgreementLines({ agreement, settings, lines, canEdit, canReview,
             const months = l.billingFrequency === "annual" ? 12 : l.billingFrequency === "quarterly" ? 3 : 1;
             const recurring = l.status !== "not_recurring";
             return (
-              <LineRows key={l.id} line={l} isOpen={isOpen} onToggle={() => toggle(l.id)} months={months} recurring={recurring} c={c} settings={settings} lines={lines} canEdit={canEdit} canReview={canReview} />
+              <LineRows key={l.id} line={l} isOpen={isOpen} onToggle={() => toggle(l.id)} months={months} recurring={recurring} c={c} settings={settings} lines={lines} canEdit={canEdit} canReview={canReview} matching={matching} />
             );
           })}
         </tbody>
@@ -79,7 +79,7 @@ export function AgreementLines({ agreement, settings, lines, canEdit, canReview,
   );
 }
 
-function LineRows({ line: l, isOpen, onToggle, months, recurring, c, settings, lines, canEdit, canReview }: { line: LineView; isOpen: boolean; onToggle: () => void; months: number; recurring: boolean; c: string; settings: DisplaySettings & { currency: string }; lines: LineOption[]; canEdit: boolean; canReview: boolean }) {
+function LineRows({ line: l, isOpen, onToggle, months, recurring, c, settings, lines, canEdit, canReview, matching }: { line: LineView; isOpen: boolean; onToggle: () => void; months: number; recurring: boolean; c: string; settings: DisplaySettings & { currency: string }; lines: LineOption[]; canEdit: boolean; canReview: boolean; matching: { contracts: ContractOption[]; products: CatalogueOption[] } }) {
   const perUnitLabel = months === 12 ? "/yr" : months === 3 ? "/qtr" : "/mo";
   const costPerUnitLinePeriod = l.costMonthlyPerUnit === null ? null : l.costMonthlyPerUnit * months;
   return (
@@ -179,12 +179,7 @@ function LineRows({ line: l, isOpen, onToggle, months, recurring, c, settings, l
                             {s.status && s.status !== "active" && <> · {s.status}</>}
                           </div>
                         </div>
-                        {canEdit && !s.pool && (
-                          <div className="flex items-center gap-1">
-                            <ServiceLineSelect source={s.source} rowId={s.rowId} value={s.state === "charged" ? (s.line?.id ?? null) : null} lines={lines} canEdit compact />
-                            <CoverageDialog row={s} lines={lines} trigger="Other" />
-                          </div>
-                        )}
+                        {canEdit && !s.pool && <ServiceMatchCell row={s} ctx={{ lines, contracts: matching.contracts, products: matching.products, currency: c }} canEdit showState={false} />}
                         {s.pool && <Link href={s.href} className="link">devices</Link>}
                       </li>
                     ))}

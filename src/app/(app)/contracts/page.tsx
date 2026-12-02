@@ -37,7 +37,7 @@ export default async function ContractsPage({ searchParams }: { searchParams: Pr
         description="Managed service agreements, renewals and the service catalogue."
         actions={
           <>
-            <ButtonLink href="/billing/renewals" variant="secondary">
+            <ButtonLink href="/contracts/renewals-and-pricing" variant="secondary">
               <CalendarClock className="h-4 w-4" /> Renewals & pricing
             </ButtonLink>
             <ButtonLink href="/contracts/catalogue" variant="secondary">

@@ -4,7 +4,7 @@ import { can } from "@/lib/permissions";
 import { getAppSettings } from "@/lib/settings";
 import { renewalQueue } from "@/services/renewals";
 import { listProducts } from "@/services/catalogue";
-import { Card, Stat } from "@/components/ui/page";
+import { Card, PageHeader, Stat } from "@/components/ui/page";
 import { billedPerYear, fmtMoney } from "@/lib/format";
 import { param } from "@/lib/utils";
 import { RenewalTable } from "./table";
@@ -29,9 +29,10 @@ export default async function RenewalsPage({ searchParams }: { searchParams: Pro
   const c = settings.currency;
   return (
     <div className="space-y-4">
+      <PageHeader title="Renewals & pricing" description="Which agreements need a renewal decision and when, set against the supplier commitments behind them, and price reviews across agreements." />
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <Link href="/billing/renewals" className={`rounded-md border px-3 py-1 ${view === "renewals" ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 bg-surface hover:bg-slate-50"}`}>Renewals</Link>
-        <Link href="/billing/renewals?view=pricing" className={`rounded-md border px-3 py-1 ${view === "pricing" ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 bg-surface hover:bg-slate-50"}`}>Price review</Link>
+        <Link href="/contracts/renewals-and-pricing" className={`rounded-md border px-3 py-1 ${view === "renewals" ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 bg-surface hover:bg-slate-50"}`}>Renewals</Link>
+        <Link href="/contracts/renewals-and-pricing?view=pricing" className={`rounded-md border px-3 py-1 ${view === "pricing" ? "border-brand-500 bg-brand-50 text-brand-800" : "border-slate-200 bg-surface hover:bg-slate-50"}`}>Price review</Link>
       </div>
       {view === "renewals" ? <RenewalsView asOf={asOf} today={today} filter={filter} currency={c} settings={settings} canWrite={can(me.role, "contract.write")} leadDays={settings.renewalLeadDays} /> : <PricingView currency={c} settings={settings} canApply={can(me.role, "contract.write")} />}
     </div>
@@ -45,7 +46,7 @@ async function RenewalsView({ asOf, today, filter, currency, settings, canWrite,
   const due = all.filter((r) => r.status === "due");
   const mismatched = all.filter((r) => r.status !== "decided" && r.mismatches.length);
   const exposure = all.filter((r) => r.status !== "decided").reduce((a, r) => a + r.exposureTotal, 0);
-  const q = (f: string) => `/billing/renewals?filter=${f}${asOf !== today ? `&asOf=${asOf}` : ""}`;
+  const q = (f: string) => `/contracts/renewals-and-pricing?filter=${f}${asOf !== today ? `&asOf=${asOf}` : ""}`;
   return (
     <>
       <p className="text-sm text-slate-600">Every active contract with a renewal date, ordered by when a decision is needed: {leadDays} days before the notice deadline (Settings → General). Each row sets the customer&apos;s renewal against the supplier commitments behind its lines, so a mismatch is visible before the deadline.</p>

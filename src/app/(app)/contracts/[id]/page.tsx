@@ -4,7 +4,8 @@ import { Pencil, Archive, ArchiveRestore } from "lucide-react";
 import { requirePermission } from "@/lib/session";
 import { can } from "@/lib/permissions";
 import { getAppSettings } from "@/lib/settings";
-import { getContract } from "@/services/contracts";
+import { contractOptionsFor, getContract } from "@/services/contracts";
+import { productOptions } from "@/services/lookups";
 import { listTasks } from "@/services/tasks";
 import { listOwners } from "@/services/companies";
 import { archiveContractAction } from "@/actions/contracts";
@@ -42,6 +43,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
   const renewal = renewalRows[0] ?? null;
   const proposal = contract.externalProposalId ? await proposalForContract(contract.externalProposalId) : null;
   const oneOffs = can(me.role, "invoice.prepare") && contract.status === "active" ? await oneOffLinesFor(id) : [];
+  const matching = can(me.role, "contract.write") ? { contracts: (await contractOptionsFor([contract.companyId])).get(contract.companyId) ?? [], products: await productOptions() } : { contracts: [], products: [] };
   const contractDiscrepancies = (await listDiscrepancies({ companyId: contract.companyId })).filter((d) => d.contractId === id && (d.status === "open" || d.status === "accepted"));
   const c = settings.currency;
   const today = new Date().toISOString().slice(0, 10);
@@ -114,7 +116,7 @@ export default async function ContractPage({ params }: { params: Promise<{ id: s
         {!picture || picture.lines.length === 0 ? (
           <div className="p-4"><EmptyState title="No services on this contract" /></div>
         ) : (
-          <AgreementLines agreement={picture} settings={settings} lines={lineOptions} canEdit={canWrite} canReview={can(me.role, "discrepancy.review")} />
+          <AgreementLines agreement={picture} settings={settings} lines={lineOptions} canEdit={canWrite} canReview={can(me.role, "discrepancy.review")} matching={matching} />
         )}
         <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
           <strong>Quantity</strong> is what is billed (fixed: as agreed; synced: the integrations&apos; count once a change is approved). <strong>Supplied by</strong> shows which integration supplies each line and how many; open a line for the source records, the rule and any count check. <strong>Cost / unit</strong> comes from the supplier where it reports pricing (Pax8), otherwise from the cost recorded on the line; <strong>unknown</strong> means neither. <strong>Invoiced</strong> is what the invoices carry at each frequency: quarterly and annual lines are shown at their own amounts, not divided down to a month.

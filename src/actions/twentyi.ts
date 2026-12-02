@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireActionPermission } from "@/lib/session";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { connectTwentyI, linkHostingItem, saveTwentyIConfig, setHostingBillingLine, syncTwentyI, testTwentyI, unlinkHostingItem } from "@/services/twentyi";
+import { connectTwentyI, linkHostingItem, saveTwentyIConfig, syncTwentyI, testTwentyI, unlinkHostingItem } from "@/services/twentyi";
 
 const revalidate = () => {
   revalidatePath("/integrations", "layout");
@@ -53,15 +53,6 @@ export async function unlinkHostingItemAction(itemId: string): Promise<ActionRes
   return runAction(async () => {
     const u = await requireActionPermission("integration.manage");
     await unlinkHostingItem(z.uuid().parse(itemId), u.id);
-    revalidate();
-    return undefined;
-  });
-}
-
-export async function setHostingBillingLineAction(itemId: string, contractLineId: string | null): Promise<ActionResult<undefined>> {
-  return runAction(async () => {
-    const u = await requireActionPermission("contract.write");
-    await setHostingBillingLine(z.uuid().parse(itemId), contractLineId ? z.uuid().parse(contractLineId) : null, u.id);
     revalidate();
     return undefined;
   });

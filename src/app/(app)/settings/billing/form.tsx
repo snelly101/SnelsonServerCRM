@@ -82,7 +82,7 @@ export function RunNowButton() {
               ))}
             </ul>
           )}
-          <p className="mt-1 text-xs">Audited as a billing automation run naming the policy. <Link href="/billing" className="underline">Open Finance</Link>.</p>
+          <p className="mt-1 text-xs">Audited as a billing automation run naming the policy. <Link href="/billing/run" className="underline">Open the monthly run</Link>.</p>
         </Alert>
       )}
     </div>

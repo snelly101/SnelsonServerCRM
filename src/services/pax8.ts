@@ -1055,7 +1055,7 @@ export async function ensurePax8CompanyForCustomer(
       await logActivity({
         type: "sync",
         companyId,
-        title: `Pax8 company not created automatically: Pax8 needs ${missing.join(", ")}. Fill them in (it runs again when a contact is saved), or use "Create in Pax8" on the Subscriptions tab.`,
+        title: `Pax8 company not created automatically: Pax8 needs ${missing.join(", ")}. Fill them in (it runs again when a contact is saved), or use "Create in Pax8" on the Billing tab.`,
         actorUserId,
         source: "pax8",
       });

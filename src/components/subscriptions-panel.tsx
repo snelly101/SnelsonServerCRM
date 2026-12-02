@@ -11,8 +11,9 @@ import type { companySubscriptionOverview } from "@/services/pax8";
 import {
   ApplyCostButton,
   ChangeQuantityButton,
-  SubscriptionLineSelect,
 } from "@/app/(app)/integrations/pax8/controls";
+import { ServiceMatchCell, type MatchContext } from "@/components/billing/match-service";
+import type { RegisterRow } from "@/services/service-register";
 import { DiscrepancyTable } from "@/app/(app)/devices/discrepancies";
 
 type Overview = NonNullable<
@@ -30,6 +31,8 @@ const STATUS_TONE: Record<string, string> = {
 
 export function SubscriptionsPanel({
   overview,
+  register,
+  matchCtx,
   canEdit,
   canReview,
   canManageIntegrations,
@@ -37,6 +40,9 @@ export function SubscriptionsPanel({
   companyId,
 }: {
   overview: Overview | null;
+  /** The customer's services keyed by `${source}:${rowId}`, so each subscription uses the same matching control as everywhere else. */
+  register: Record<string, RegisterRow>;
+  matchCtx: MatchContext;
   canEdit: boolean;
   canReview: boolean;
   canManageIntegrations: boolean;
@@ -74,12 +80,6 @@ export function SubscriptionsPanel({
   const money = (n: number | string | null | undefined) =>
     fmtMoney(n, settings.currency);
   const noLines = lines.length === 0;
-  const lineOptions = lines.map((l) => ({
-    id: l.id,
-    description: l.description,
-    contractName: l.contractName,
-    contractStatus: l.contractStatus,
-  }));
   const inactive = Boolean(pax8Company.status) && pax8Company.status!.toLowerCase() !== "active";
   const canChangeQuantity = canEdit && overview.quantityChanges;
   return (
@@ -271,14 +271,7 @@ export function SubscriptionsPanel({
                   </td>
                   <td>
                     <div className="flex flex-col gap-1">
-                      <SubscriptionLineSelect
-                        subscriptionId={s.id}
-                        value={s.contractLineId}
-                        matchedLineId={s.line?.id ?? null}
-                        matchedBy={s.matchedBy}
-                        lines={lineOptions}
-                        canEdit={canEdit}
-                      />
+                      <ServiceMatchCell row={register[`pax8_subscription:${s.id}`]} ctx={matchCtx} canEdit={canEdit} />
                       {s.line && s.billed && s.monthlyUnitCost !== null && (
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
                           <span>

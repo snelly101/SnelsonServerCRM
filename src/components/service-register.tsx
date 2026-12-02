@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
-import { Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
-import { clearServiceCoverageAction, setServiceCoverageAction, setServiceLineAction } from "@/actions/coverage";
-import { useToast } from "@/components/ui/toast";
-import { confident, suggestLines } from "@/lib/service-suggest";
-import { MatchServiceDialog, type CatalogueOption, type ContractOption } from "@/components/billing/match-service";
+import { clearServiceCoverageAction, setServiceCoverageAction } from "@/actions/coverage";
+import { ServiceMatchCell, type CatalogueOption, type ContractOption } from "@/components/billing/match-service";
 import { fmtDate, fmtMoney, fmtRelative, type DisplaySettings } from "@/lib/format";
 import type { RegisterRow } from "@/services/service-register";
 import { MATCH_SOURCE_LABELS, SERVICE_STATE_LABELS, type ServiceState } from "@/lib/billing-model";
@@ -205,8 +202,6 @@ export function ServiceRegisterTable({ rows, linesByCompany, canEdit, settings, 
 }
 
 function RegisterRowView({ r, lines, canEdit, settings, matching }: { r: RegisterRow; lines: LineOption[]; canEdit: boolean; settings: DisplaySettings & { currency: string }; matching?: MatchingProps }) {
-  const top = canEdit && matching && !r.pool && (r.state === "unmapped" || r.state === "investigate") ? suggestLines(r, lines)[0] : undefined;
-  const topLine = confident(top) ? lines.find((l) => l.id === top!.lineId) : undefined;
   return (
     <tr className={r.state === "unmapped" ? "bg-amber-50/40" : r.state === "investigate" ? "bg-red-50/40" : ""}>
       <td>
@@ -248,46 +243,16 @@ function RegisterRowView({ r, lines, canEdit, settings, matching }: { r: Registe
       </td>
       {canEdit && (
         <td className="text-right">
-          {r.pool ? (
-            <span className="text-xs text-slate-500">tick “Compare with NinjaOne” on a per-device line</span>
-          ) : matching ? (
-            <span className="inline-flex flex-wrap items-center justify-end gap-1">
-              {topLine && <SuggestedButton row={r} line={topLine} reason={top!.reason} />}
-              <MatchServiceDialog row={r} lines={lines} contracts={matching.contractsByCompany[r.companyId] ?? []} products={matching.products} currency={matching.currency} />
+          {matching ? (
+            <span className="inline-flex justify-end">
+              <ServiceMatchCell row={r} ctx={{ lines, contracts: matching.contractsByCompany[r.companyId] ?? [], products: matching.products, currency: matching.currency }} canEdit showState={false} />
             </span>
-          ) : (
+          ) : r.pool ? null : (
             <CoverageDialog row={r} lines={lines} />
           )}
         </td>
       )}
     </tr>
-  );
-}
-
-/** One click charges the service on the line the suggestion picked. */
-function SuggestedButton({ row, line, reason }: { row: RegisterRow; line: LineOption; reason: string }) {
-  const [pending, start] = useTransition();
-  const router = useRouter();
-  const toast = useToast();
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      loading={pending}
-      title={`Suggested: ${reason}`}
-      className="max-w-[16rem] text-brand-700"
-      onClick={() =>
-        start(async () => {
-          const r = await setServiceLineAction(row.source, row.rowId, line.id);
-          if (!r.ok) return toast(r.error, "error");
-          toast(`${row.name} charged on ${line.description}; counts re-checked`);
-          router.refresh();
-        })
-      }
-    >
-      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
-      <span className="truncate">{line.description}</span>
-    </Button>
   );
 }
 

@@ -445,7 +445,7 @@ export async function generateHostingReminders() {
     const id = await createTask(
       {
         title: `${what} ${expired ? "expired" : "expires"} ${r.expiresOn}: ${r.name}${r.companyName ? ` (${r.companyName})` : " (no company linked)"}`,
-        description: r.companyId ? "Check the customer's Hosting tab: confirm the renewal is billed on their contract, then renew it in My20i. The CRM never renews anything itself." : "This 20i item is not linked to a company yet. Link it on Integrations → 20i Hosting, then confirm who is billed before renewing in My20i.",
+        description: r.companyId ? "Check the customer's Billing tab: confirm the renewal is billed on their contract, then renew it in My20i. The CRM never renews anything itself." : "This 20i item is not linked to a company yet. Link it on Integrations → 20i Hosting, then confirm who is billed before renewing in My20i.",
         priority: expired ? "urgent" : "high",
         dueDate: expired ? new Date().toISOString().slice(0, 10) : r.expiresOn,
         ownerUserId: r.owner ?? null,
