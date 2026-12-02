@@ -12,11 +12,12 @@ import { Input, Select } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { param } from "@/lib/utils";
 import { RegisterSummaryBar, ServiceRegisterTable } from "@/components/service-register";
+import { SortOutNav } from "@/components/billing/sort-out-nav";
 
 export const metadata = { title: "Services to match" };
 
 /**
- * Billing → Services: every service the integrations supply, across every
+ * Billing → To sort out → Services to match: every service the integrations supply, across every
  * customer, opening on the ones nobody has matched to a charge yet. Each
  * row is matched in place: one click on the suggested line, or the dialog
  * to pick a line, create the line it should be charged on, or record that
@@ -42,6 +43,9 @@ export default async function ServiceCoveragePage({ searchParams }: { searchPara
   const toDecide = data.summary.unmapped + data.summary.investigate + data.summary.reviewOverdue;
   return (
     <>
+      <div className="mb-4">
+        <SortOutNav current="services" counts={{ services: data.summary.unmapped + data.summary.investigate + data.summary.reviewOverdue }} />
+      </div>
       <p className="mb-4 text-sm text-slate-600">
         Every service the integrations say a customer has (Pax8 subscriptions, 20i packages and domains, NinjaOne managed devices), across every customer, and how each one is charged. <strong>To decide</strong> lists the ones nobody has matched yet: charge each on the line that bills it, create that line if the agreement does not have one, or record that it is bundled, covered, free or internal.
       </p>

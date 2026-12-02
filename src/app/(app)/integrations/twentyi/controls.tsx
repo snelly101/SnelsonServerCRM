@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Field, Select, Input, SubmitButton, FormMessage, Checkbox } from "@/components/ui/form";
 import { expiryTone, fmtBytes, HOSTING_KIND_LABEL, HOSTING_KIND_TONE } from "@/lib/hosting-format";
-import { connectTwentyIAction, linkHostingItemAction, saveTwentyIConfigAction, setHostingBillingLineAction, syncTwentyIAction, testTwentyIAction, unlinkHostingItemAction } from "@/actions/twentyi";
+import { connectTwentyIAction, linkHostingItemAction, saveTwentyIConfigAction, syncTwentyIAction, testTwentyIAction, unlinkHostingItemAction } from "@/actions/twentyi";
 
 export function TwentyITestButton() {
   const [pending, start] = useTransition();
@@ -228,39 +228,6 @@ export function HostingMappingTable({ rows, companies, canManage }: { rows: Item
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Company page: choose which contract line bills a hosting item. */
-export function BillingLineSelect({ itemId, value, lines, canEdit }: { itemId: string; value: string | null; lines: { id: string; description: string; contractName: string; contractStatus: string }[]; canEdit: boolean }) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const current = lines.find((l) => l.id === value);
-  if (!canEdit) return <span className="text-xs">{current ? `${current.description} (${current.contractName})` : <span className="text-amber-700">not billed</span>}</span>;
-  return (
-    <span className="flex w-full min-w-0 flex-col gap-0.5">
-      <Select
-        aria-label="Billed by contract line"
-        className={`py-1 text-xs ${pending ? "opacity-60" : ""}`}
-        value={value ?? ""}
-        onChange={(e) =>
-          start(async () => {
-            const r = await setHostingBillingLineAction(itemId, e.target.value || null);
-            setError(r.ok ? null : r.error);
-            router.refresh();
-          })
-        }
-      >
-        <option value="">— not billed —</option>
-        {lines.map((l) => (
-          <option key={l.id} value={l.id} title={l.contractName}>
-            {l.description}{l.contractStatus === "draft" ? " (draft)" : ""} · {l.contractName}
-          </option>
-        ))}
-      </Select>
-      {error && <span className="text-xs text-red-700">{error}</span>}
-    </span>
   );
 }
 

@@ -5,10 +5,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { fmtDate, fmtMoney, fmtRelative } from "@/lib/format";
 import type { DisplaySettings } from "@/lib/format";
 import type { companyHostingOverview } from "@/services/twentyi";
-import {
-  BillingLineSelect,
-  ConsoleLink,
-} from "@/app/(app)/integrations/twentyi/controls";
+import { ConsoleLink } from "@/app/(app)/integrations/twentyi/controls";
+import { ServiceMatchCell, type MatchContext } from "@/components/billing/match-service";
+import type { RegisterRow } from "@/services/service-register";
+
+/** What every row needs to show the shared matching control. */
+type Matching = { register: Record<string, RegisterRow>; matchCtx: MatchContext };
 import { expiryTone, fmtBytes, HOSTING_KIND_TONE } from "@/lib/hosting-format";
 
 type Overview = NonNullable<Awaited<ReturnType<typeof companyHostingOverview>>>;
@@ -16,13 +18,13 @@ type Item = Overview["looseDomains"][number];
 
 function ItemRow({
   item,
-  lines,
+  matching,
   canEdit,
   settings,
   indent = false,
 }: {
   item: Item;
-  lines: Overview["lines"];
+  matching: Matching;
   canEdit: boolean;
   settings: DisplaySettings;
   indent?: boolean;
@@ -73,17 +75,7 @@ function ItemRow({
         {item.kind === "mailbox" ? (
           <span className="text-xs text-slate-400">via package</span>
         ) : (
-          <BillingLineSelect
-            itemId={item.id}
-            value={item.contractLineId}
-            lines={lines.map((l) => ({
-              id: l.id,
-              description: l.description,
-              contractName: l.contractName,
-              contractStatus: l.contractStatus,
-            }))}
-            canEdit={canEdit}
-          />
+          <ServiceMatchCell row={matching.register[`hosting_item:${item.id}`]} ctx={matching.matchCtx} canEdit={canEdit} />
         )}
       </td>
     </tr>
@@ -92,12 +84,16 @@ function ItemRow({
 
 export function HostingPanel({
   overview,
+  register,
+  matchCtx,
   canEdit,
   canManageIntegrations,
   settings,
   companyId,
 }: {
   overview: Overview | null;
+  register: Record<string, RegisterRow>;
+  matchCtx: MatchContext;
   canEdit: boolean;
   canManageIntegrations: boolean;
   settings: DisplaySettings & { currency: string };
@@ -127,6 +123,7 @@ export function HostingPanel({
     invoices,
     totals,
   } = overview;
+  const matching: Matching = { register, matchCtx };
   const noLines = lines.length === 0;
   return (
     <div className="space-y-4">
@@ -191,7 +188,7 @@ export function HostingPanel({
                 <FragmentRows
                   key={p.id}
                   pkg={p}
-                  lines={lines}
+                  matching={matching}
                   canEdit={canEdit}
                   settings={settings}
                 />
@@ -200,7 +197,7 @@ export function HostingPanel({
                 <ItemRow
                   key={d.id}
                   item={d}
-                  lines={lines}
+                  matching={matching}
                   canEdit={canEdit}
                   settings={settings}
                 />
@@ -209,7 +206,7 @@ export function HostingPanel({
                 <ItemRow
                   key={m.id}
                   item={m}
-                  lines={lines}
+                  matching={matching}
                   canEdit={canEdit}
                   settings={settings}
                 />
@@ -302,23 +299,23 @@ export function HostingPanel({
 
 function FragmentRows({
   pkg,
-  lines,
+  matching,
   canEdit,
   settings,
 }: {
   pkg: Overview["packages"][number];
-  lines: Overview["lines"];
+  matching: Matching;
   canEdit: boolean;
   settings: DisplaySettings;
 }) {
   return (
     <>
-      <ItemRow item={pkg} lines={lines} canEdit={canEdit} settings={settings} />
+      <ItemRow item={pkg} matching={matching} canEdit={canEdit} settings={settings} />
       {pkg.domains.map((d) => (
         <ItemRow
           key={d.id}
           item={d}
-          lines={lines}
+          matching={matching}
           canEdit={canEdit}
           settings={settings}
           indent
@@ -328,7 +325,7 @@ function FragmentRows({
         <ItemRow
           key={m.id}
           item={m}
-          lines={lines}
+          matching={matching}
           canEdit={canEdit}
           settings={settings}
           indent

@@ -6,9 +6,8 @@ import { DraftReviewTable } from "@/app/(app)/billing/run/draft-review";
 import { DiscrepancyTable } from "@/app/(app)/devices/discrepancies";
 import { RenewalDecisionButton, ClearRenewalDecisionButton } from "@/components/renewal-decision";
 import { AgreementLines } from "@/components/billing/agreement-lines";
-import { ServiceLineSelect } from "@/components/billing/service-line-select";
 import { STATE_TONE } from "@/components/service-register";
-import { MatchServiceDialog, type CatalogueOption, type ContractOption } from "@/components/billing/match-service";
+import { ServiceMatchCell, type CatalogueOption, type ContractOption, type MatchContext } from "@/components/billing/match-service";
 import { NewInvoiceButton } from "@/components/new-invoice-button";
 import { SubscriptionsPanel } from "@/components/subscriptions-panel";
 import { HostingPanel } from "@/components/hosting-panel";
@@ -60,6 +59,8 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
   const drafts = picture.agreements.filter((a) => a.status !== "active");
   const lineOptions = picture.agreements.flatMap((a) => a.lines.map((l) => ({ id: l.id, description: l.description, contractName: a.name, contractStatus: a.status })));
   const runRow = (contractId: string) => data.rows.find((r) => r.contractId === contractId);
+  const matchCtx: MatchContext = { lines: lineOptions, contracts: matching.contracts, products: matching.products, currency: c };
+  const registerByKey = Object.fromEntries(picture.register.map((r) => [r.key, r]));
   const unmapped = picture.otherServices.filter((r) => r.state === "unmapped");
   const decided = picture.otherServices.filter((r) => r.state !== "unmapped");
   return (
@@ -130,7 +131,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
                 </span>
               }
             >
-              <AgreementLines agreement={a} settings={settings} lines={lineOptions} canEdit={canWrite} canReview={canReview} />
+              <AgreementLines agreement={a} settings={settings} lines={lineOptions} canEdit={canWrite} canReview={canReview} matching={matching} />
               {r && r.status !== "nothing" && (r.reasons.length > 0 || r.attention.length > 0 || r.blockers.length > 0) && (
                 <div className="border-t border-slate-100 px-4 py-2 text-xs">
                   <span className="font-semibold text-slate-700">Next invoice:</span>{" "}
@@ -147,7 +148,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
 
       {picture.otherServices.length > 0 && (
         <Card title={`Supplied but not on an active agreement (${picture.otherServices.length})`} padded={false} actions={<Link href={`/billing/services?companyId=${companyId}`} className="text-xs link">Service register</Link>}>
-          {unmapped.length > 0 && <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800"><strong>{unmapped.length} unmapped</strong>: the integrations supply these and nothing says how they are charged. Pick the line that bills each one, or use <strong>Create line / other</strong> to add the line to an agreement or record that it is bundled, covered by a commitment, intentionally free or internal.</p>}
+          {unmapped.length > 0 && <p className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800"><strong>{unmapped.length} unmapped</strong>: the integrations supply these and nothing says how they are charged. Use <strong>Match</strong> to charge each one on a line, create the line it should be charged on, or record that it is bundled, covered by a commitment, intentionally free or internal.</p>}
           <table className="tbl">
             <thead>
               <tr>
@@ -156,7 +157,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
                 <th className="text-right">Cost / mo</th>
                 <th>Synced</th>
                 <th>State</th>
-                {canWrite && <th>Billed on</th>}
+                {canWrite && <th>Match</th>}
               </tr>
             </thead>
             <tbody>
@@ -180,11 +181,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
                   </td>
                   {canWrite && (
                     <td className="min-w-[18rem]">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {!r.pool && <ServiceLineSelect source={r.source} rowId={r.rowId} value={r.state === "charged" ? (r.line?.id ?? null) : null} lines={lineOptions} canEdit compact />}
-                        {!r.pool && <MatchServiceDialog row={r} lines={lineOptions} contracts={matching.contracts} products={matching.products} currency={c} trigger={r.state === "unmapped" ? "Create line / other" : "Change"} variant="ghost" />}
-                        {r.pool && <span className="text-xs text-slate-500">tick “Compare with NinjaOne” on a per-device line</span>}
-                      </div>
+                      <ServiceMatchCell row={r} ctx={matchCtx} canEdit showState={false} />
                     </td>
                   )}
                 </tr>
@@ -236,7 +233,7 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
               </Card>
             )}
             {data.renewals.length > 0 && (
-              <Card title="Renewals" padded={false} actions={<Link href="/billing/renewals" className="text-xs link">All renewals</Link>}>
+              <Card title="Renewals" padded={false} actions={<Link href="/contracts/renewals-and-pricing" className="text-xs link">All renewals</Link>}>
                 <table className="tbl">
                   <thead>
                     <tr>
@@ -277,11 +274,11 @@ export function CompanyBillingTab({ companyId, data, picture, finance, xero, sub
         <div className="space-y-6 border-t border-slate-200 p-4">
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Pax8 subscriptions and partner invoices</h3>
-            <SubscriptionsPanel overview={subscriptions} canEdit={canWrite} canReview={canReview} canManageIntegrations={canManageIntegrations} settings={settings} companyId={companyId} />
+            <SubscriptionsPanel overview={subscriptions} register={registerByKey} matchCtx={matchCtx} canEdit={canWrite} canReview={canReview} canManageIntegrations={canManageIntegrations} settings={settings} companyId={companyId} />
           </section>
           <section>
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">20i hosting and domains</h3>
-            <HostingPanel overview={hosting} canEdit={canWrite} canManageIntegrations={canManageIntegrations} settings={settings} companyId={companyId} />
+            <HostingPanel overview={hosting} register={registerByKey} matchCtx={matchCtx} canEdit={canWrite} canManageIntegrations={canManageIntegrations} settings={settings} companyId={companyId} />
           </section>
         </div>
       </details>

@@ -16,7 +16,6 @@ import {
   pushPax8Contacts,
   runLicenceCheck,
   savePax8Config,
-  setSubscriptionBillingLine,
   syncPax8,
   testPax8,
   unlinkPax8Company,
@@ -109,22 +108,6 @@ export async function unlinkPax8CompanyAction(
   return runAction(async () => {
     const u = await requireActionPermission("integration.manage");
     await unlinkPax8Company(z.uuid().parse(pax8CompanyRowId), u.id);
-    revalidate();
-    return undefined;
-  });
-}
-
-export async function setSubscriptionBillingLineAction(
-  subscriptionRowId: string,
-  contractLineId: string | null,
-): Promise<ActionResult<undefined>> {
-  return runAction(async () => {
-    const u = await requireActionPermission("contract.write");
-    await setSubscriptionBillingLine(
-      z.uuid().parse(subscriptionRowId),
-      contractLineId ? z.uuid().parse(contractLineId) : null,
-      u.id,
-    );
     revalidate();
     return undefined;
   });

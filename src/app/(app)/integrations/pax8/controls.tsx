@@ -35,7 +35,6 @@ import {
   recheckLicencesAction,
   setPax8SupplierAction,
   savePax8ConfigAction,
-  setSubscriptionBillingLineAction,
   syncPax8Action,
   testPax8Action,
   unlinkPax8CompanyAction,
@@ -204,7 +203,7 @@ export function Pax8ConfigForm({
         <Field
           label="Recent partner invoices to mirror"
           htmlFor="p8-inv"
-          help="Charge lines from these invoices give the per-customer cost view on the Subscriptions tab. 0 turns it off."
+          help="Charge lines from these invoices give the per-customer cost view on the Billing tab. 0 turns it off."
         >
           <Input
             id="p8-inv"
@@ -227,7 +226,7 @@ export function Pax8ConfigForm({
             Runs when a company is created as, or changed to, <em>customer</em>,
             including when an opportunity is won. Pax8 requires a full billing
             address, phone and website; if any is missing the company timeline
-            says so and <em>Create in Pax8</em> on its Subscriptions tab runs it
+            says so and <em>Create in Pax8</em> on its Billing tab runs it
             later. A Pax8 company with the same domain or a similar name raises
             a review item instead. Bill-on-behalf and self-service are left off.
           </p>
@@ -237,7 +236,7 @@ export function Pax8ConfigForm({
             name="allowQuantityChanges"
             value="true"
             defaultChecked={allowQuantityChanges}
-            label="Allow licence quantity changes at Pax8 from the company's Subscriptions tab"
+            label="Allow licence quantity changes at Pax8 from the company's Billing tab"
           />
           <p className="text-xs text-slate-500">
             Off: the CRM only reads from Pax8. On: people who can edit
@@ -476,84 +475,6 @@ export function Pax8MappingTable({
         </tbody>
       </table>
     </div>
-  );
-}
-
-/** Company page: choose which contract line bills a subscription (overrides SKU / name matching). */
-export function SubscriptionLineSelect({
-  subscriptionId,
-  value,
-  matchedLineId,
-  matchedBy,
-  lines,
-  canEdit,
-}: {
-  subscriptionId: string;
-  value: string | null;
-  matchedLineId: string | null;
-  matchedBy: string | null;
-  lines: {
-    id: string;
-    description: string;
-    contractName: string;
-    contractStatus: string;
-  }[];
-  canEdit: boolean;
-}) {
-  const [pending, start] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const matched = lines.find((l) => l.id === matchedLineId);
-  const hint =
-    matchedBy && matchedBy !== "manual" ? (
-      <span className="text-[11px] text-slate-500">
-        matched by {matchedBy === "sku" ? "SKU" : "product name"}
-      </span>
-    ) : null;
-  if (!canEdit)
-    return (
-      <span className="flex flex-col text-xs">
-        {matched ? (
-          <span>
-            {matched.description}{" "}
-            <span className="text-slate-500">({matched.contractName})</span>
-          </span>
-        ) : (
-          <span className="text-amber-700">not billed</span>
-        )}
-        {hint}
-      </span>
-    );
-  return (
-    <span className="flex w-full min-w-0 flex-col gap-0.5">
-      <Select
-        aria-label="Billed by contract line"
-        className={`py-1 text-xs ${pending ? "opacity-60" : ""}`}
-        value={value ?? ""}
-        onChange={(e) =>
-          start(async () => {
-            const r = await setSubscriptionBillingLineAction(
-              subscriptionId,
-              e.target.value || null,
-            );
-            setError(r.ok ? null : r.error);
-            router.refresh();
-          })
-        }
-      >
-        <option value="">
-          {matched ? `— automatic: ${matched.description} —` : "— not billed —"}
-        </option>
-        {lines.map((l) => (
-          <option key={l.id} value={l.id} title={l.contractName}>
-            {l.description}
-            {l.contractStatus === "draft" ? " (draft)" : ""} · {l.contractName}
-          </option>
-        ))}
-      </Select>
-      {hint}
-      {error && <span className="text-xs text-red-700">{error}</span>}
-    </span>
   );
 }
 

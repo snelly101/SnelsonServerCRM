@@ -15,12 +15,14 @@ const nextConfig: NextConfig = {
       // Finance, the billing run, findings, service coverage, renewals and price reviews were joined into one Billing area.
       { source: "/finance", destination: "/billing", permanent: true },
       { source: "/finance/billing-run", destination: "/billing/run", permanent: true },
-      { source: "/finance/findings", destination: "/billing", permanent: true },
-      { source: "/billing/exceptions", destination: "/billing", permanent: true },
+      { source: "/finance/findings", destination: "/billing/sort-out", permanent: true },
+      { source: "/billing/exceptions", destination: "/billing/sort-out", permanent: true },
       { source: "/finance/services", destination: "/billing/services", permanent: true },
       { source: "/finance/drafts/:path*", destination: "/billing/drafts/:path*", permanent: true },
-      { source: "/contracts/renewals", destination: "/billing/renewals", permanent: true },
-      { source: "/contracts/price-reviews", destination: "/billing/renewals?view=pricing", permanent: true },
+      // Renewals and price reviews sit with contracts. The new address is deliberately not /contracts/renewals: browsers that cached the old permanent redirect from there would loop.
+      { source: "/contracts/renewals", destination: "/contracts/renewals-and-pricing", permanent: true },
+      { source: "/billing/renewals", destination: "/contracts/renewals-and-pricing", permanent: true },
+      { source: "/contracts/price-reviews", destination: "/contracts/renewals-and-pricing?view=pricing", permanent: true },
     ];
   },
   async headers() {

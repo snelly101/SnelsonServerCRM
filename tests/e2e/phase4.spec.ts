@@ -13,7 +13,7 @@ async function login(page: Page, email: string) {
 
 test("finance user sees Xero (demo) invoices, prepares a draft from a contract, approves it once", async ({ page }) => {
   await login(page, "finance@example.com");
-  await page.goto("/billing");
+  await page.goto("/billing/invoices");
   await expect(page.getByText("Demo data")).toBeVisible();
   await expect(page.getByText("Outstanding (authorised)")).toBeVisible();
   await expect(page.getByRole("cell", { name: /INV-01/ }).first()).toBeVisible();
