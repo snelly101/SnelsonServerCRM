@@ -23,7 +23,7 @@ import { approveUnchangedDrafts, reviewPendingDrafts } from "./draft-review";
  */
 export const AUTOMATION_LEVELS: { level: number; label: string; detail: string }[] = [
   { level: 0, label: "Detect only", detail: "The billing run, findings and draft review are prepared for people to act on. Nothing is created automatically." },
-  { level: 1, label: "Prepare ready drafts", detail: "On the run day each month, drafts are prepared for contracts the workspace rates ready (Xero linked, same amount as last time, nothing open). Review and approval stay with finance." },
+  { level: 1, label: "Prepare ready drafts", detail: "On the run day each month, drafts are prepared for contracts the workspace rates ready (Xero linked, same lines and amount as last time). Review and approval stay with finance." },
   { level: 2, label: "Prepare, then approve unchanged drafts", detail: "As above, then drafts the review finds unchanged (same lines as the previous invoice, not stale, Xero linked) are created in Xero as drafts. Exceptions wait for a person. Nothing is authorised or sent by the CRM." },
 ];
 

@@ -4,19 +4,34 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireActionPermission } from "@/lib/session";
 import { runAction, type ActionResult } from "@/lib/action-result";
-import { runBillingRun } from "@/services/billing-run";
+import { getAppSettings } from "@/lib/settings";
+import { sendMonthlyRun, type SendRunResult } from "@/services/billing-month";
 
-export type BillingRunResult = Awaited<ReturnType<typeof runBillingRun>>;
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const sendSchema = z.object({
+  asOf: date,
+  invoiceDate: date.optional(),
+  consolidate: z.boolean().default(true),
+  contractIds: z.array(z.uuid()).max(2000),
+  draftIds: z.array(z.uuid()).max(2000),
+  send: z.boolean(),
+});
 
-export async function runBillingRunAction(_prev: ActionResult<BillingRunResult> | null, fd: FormData): Promise<ActionResult<BillingRunResult>> {
+/**
+ * The monthly run's one action: prepare the ticked customers' agreements
+ * and, with `send`, create every resulting draft in Xero as a draft invoice.
+ * Preparing needs invoice.prepare; sending also needs invoice.approve.
+ */
+export async function sendMonthlyRunAction(input: z.input<typeof sendSchema>): Promise<ActionResult<SendRunResult>> {
   return runAction(async () => {
     const u = await requireActionPermission("invoice.prepare");
-    const asOf = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Run date is required").parse(fd.get("asOf"));
-    const contractIds = z.array(z.uuid()).min(1, "Tick at least one contract").parse(fd.getAll("contractIds[]").map(String));
-    const invoiceDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invoice date must be a date").optional().parse(String(fd.get("invoiceDate") ?? "") || undefined);
-    const result = await runBillingRun(asOf, contractIds, u.id, { consolidate: fd.get("consolidate") === "true", invoiceDate });
+    const p = sendSchema.parse({ ...input, invoiceDate: input.invoiceDate || undefined });
+    if (p.send) await requireActionPermission("invoice.approve");
+    const settings = await getAppSettings();
+    const result = await sendMonthlyRun(p, u.id, settings.currency);
     revalidatePath("/billing", "layout");
     revalidatePath("/contracts", "layout");
+    revalidatePath("/companies", "layout");
     return result;
   });
 }

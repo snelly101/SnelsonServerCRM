@@ -32,8 +32,8 @@ describe("company billing tab data", () => {
     expect(data.pending).toHaveLength(1);
     expect(data.renewals.map((r) => r.status)).toEqual(["overdue"]);
     expect(data.next[0]).toMatchObject({ tone: "red", href: `/contracts/${steady}` });
-    expect(data.next.some((n) => n.label.startsWith("Prepare 1 ready agreement"))).toBe(true);
-    expect(data.next.some((n) => n.label.startsWith("Review 1 draft exception"))).toBe(true);
+    expect(data.next.some((n) => n.label.startsWith("Send 1 ready agreement"))).toBe(true);
+    expect(data.next.some((n) => n.label.startsWith("Check 1 changed draft"))).toBe(true);
     expect(data.issued).toEqual([]);
     // The other customer sees nothing of this one.
     const otherData = await companyBilling(other, "2026-10-05");
