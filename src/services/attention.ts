@@ -6,6 +6,7 @@ import { PERIOD_MONTHS } from "@/lib/billing";
 import { PROVIDER_LABELS, type ProviderKey } from "@/lib/billing-model";
 import { billingFindings, FINDING_KINDS, type FindingKind } from "./billing-findings";
 import { billingWorkspace } from "./billing-workspace";
+import { previewBillingRun } from "./billing-run";
 import { reviewPendingDrafts } from "./draft-review";
 import { listDiscrepancies } from "./ninjaone";
 import { renewalQueue } from "./renewals";
@@ -110,13 +111,14 @@ export async function attentionQueue(opts: { asOf?: string } = {}) {
   const asOf = opts.asOf ?? new Date().toISOString().slice(0, 10);
   const settings = await getAppSettings();
   const currency = settings.currency;
-  const [findings, open, drafts, renewals, workspace, register, connections, pax8Unlinked, ninjaOrgs, ninjaLinks, hostingUnlinked] = await Promise.all([
-    billingFindings({ asOf }),
+  // The register and the run preview feed the findings, the workspace and the renewals; each is computed once here and handed down.
+  const [register, run] = await Promise.all([serviceRegisterRows(null), previewBillingRun(asOf)]);
+  const [findings, open, drafts, renewals, workspace, connections, pax8Unlinked, ninjaOrgs, ninjaLinks, hostingUnlinked] = await Promise.all([
+    billingFindings({ asOf, run, register }),
     listDiscrepancies({ status: "open" }),
     reviewPendingDrafts(currency),
-    renewalQueue(asOf),
-    billingWorkspace(asOf, currency),
-    serviceRegisterRows(null),
+    renewalQueue(asOf, { register }),
+    billingWorkspace(asOf, currency, { run, register }),
     db.select().from(integrationConnections),
     db.select({ id: pax8Companies.id, name: pax8Companies.name, pax8Id: pax8Companies.pax8Id }).from(pax8Companies).where(and(isNull(pax8Companies.companyId), eq(pax8Companies.externalStatus, "active"))),
     db.select({ orgId: ninjaOrganizations.orgId, name: ninjaOrganizations.name }).from(ninjaOrganizations).where(eq(ninjaOrganizations.externalStatus, "active")),

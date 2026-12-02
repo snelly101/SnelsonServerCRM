@@ -6,7 +6,7 @@ import { billingWorkspace, type WorkspaceRow } from "./billing-workspace";
 import { reviewPendingDrafts, type DraftReviewRow } from "./draft-review";
 import { listDiscrepancies } from "./ninjaone";
 import { renewalQueue, type RenewalRow } from "./renewals";
-import { serviceRegisterRows, summariseRegister } from "./service-register";
+import { serviceRegisterRows, summariseRegister, type RegisterRow } from "./service-register";
 
 /**
  * One customer's billing picture for the company page's Billing tab, built
@@ -17,16 +17,21 @@ import { serviceRegisterRows, summariseRegister } from "./service-register";
  */
 export type CompanyNextAction = { label: string; detail: string; href: string; tone: "red" | "amber" | "slate" };
 
-export async function companyBilling(companyId: string, asOf = new Date().toISOString().slice(0, 10)) {
+/**
+ * Everything here is computed for this customer alone: its agreements in the
+ * run, its pending drafts, its renewals and its services. `shared.register`
+ * reuses the customer's register when the caller already has it.
+ */
+export async function companyBilling(companyId: string, asOf = new Date().toISOString().slice(0, 10), shared: { register?: RegisterRow[] } = {}) {
   const settings = await getAppSettings();
   const c = settings.currency;
-  const [workspace, drafts, open, accepted, renewals, register, issued] = await Promise.all([
-    billingWorkspace(asOf, c),
-    reviewPendingDrafts(c),
+  const register = shared.register ?? (await serviceRegisterRows([companyId]));
+  const [workspace, drafts, open, accepted, renewals, issued] = await Promise.all([
+    billingWorkspace(asOf, c, { companyId, register }),
+    reviewPendingDrafts(c, { companyId }),
     listDiscrepancies({ companyId, status: "open" }),
     listDiscrepancies({ companyId, status: "accepted" }),
-    renewalQueue(asOf),
-    serviceRegisterRows([companyId]),
+    renewalQueue(asOf, { companyId, register }),
     db.select({ id: invoiceDrafts.id, reference: invoiceDrafts.reference, description: invoiceDrafts.description, subTotal: invoiceDrafts.subTotal, currencyCode: invoiceDrafts.currencyCode, xeroInvoiceNumber: invoiceDrafts.xeroInvoiceNumber, createdInXeroAt: invoiceDrafts.createdInXeroAt, periodStart: invoiceDrafts.periodStart, periodEnd: invoiceDrafts.periodEnd }).from(invoiceDrafts).where(and(eq(invoiceDrafts.companyId, companyId), eq(invoiceDrafts.status, "created"))).orderBy(desc(invoiceDrafts.createdInXeroAt)).limit(12),
   ]);
   const rows: WorkspaceRow[] = workspace.rows.filter((r) => r.companyId === companyId);

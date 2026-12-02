@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql, count } from "drizzle-orm";
+import { and, desc, eq, isNull, sql, count, inArray } from "drizzle-orm";
 import { db, type Tx } from "@/db";
 import { externalLinks, inboundEvents, integrationConnections, mappingConflicts, outboundRequests, syncErrors, syncRuns, user } from "@/db/schema";
 import { decryptSecret, encryptSecret } from "@/lib/crypto";
@@ -175,6 +175,14 @@ type LinkEntity = (typeof externalLinks.$inferInsert)["entityType"];
 export async function getLink(provider: Provider, entityType: LinkEntity, localId: string) {
   const [row] = await db.select().from(externalLinks).where(and(eq(externalLinks.provider, provider), eq(externalLinks.entityType, entityType), eq(externalLinks.localId, localId))).limit(1);
   return row ?? null;
+}
+
+/** Which of these local records are linked to the provider, in one query (for lists that would otherwise look each one up). */
+export async function linkedLocalIds(provider: Provider, entityType: LinkEntity, localIds: string[]): Promise<Set<string>> {
+  const ids = [...new Set(localIds)];
+  if (!ids.length) return new Set();
+  const rows = await db.select({ localId: externalLinks.localId }).from(externalLinks).where(and(eq(externalLinks.provider, provider), eq(externalLinks.entityType, entityType), inArray(externalLinks.localId, ids)));
+  return new Set(rows.map((r) => r.localId));
 }
 
 export async function getLinkByExternal(provider: Provider, entityType: LinkEntity, externalId: string) {

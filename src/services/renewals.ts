@@ -74,7 +74,8 @@ export function supplierMismatch(renewalDate: string, supplierEndsOn: string | n
   return null;
 }
 
-export async function renewalQueue(asOf = new Date().toISOString().slice(0, 10), opts: { contractId?: string } = {}): Promise<RenewalRow[]> {
+/** `opts.register` reuses a register the caller already computed (all customers, or at least the ones in the queue); `companyId` limits the queue to one customer. */
+export async function renewalQueue(asOf = new Date().toISOString().slice(0, 10), opts: { contractId?: string; companyId?: string; register?: RegisterRow[] } = {}): Promise<RenewalRow[]> {
   const settings = await getAppSettings();
   const lead = settings.renewalLeadDays;
   const money = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: settings.currency }).format(n);
@@ -83,7 +84,7 @@ export async function renewalQueue(asOf = new Date().toISOString().slice(0, 10),
     .from(contracts)
     .innerJoin(companies, eq(companies.id, contracts.companyId))
     .leftJoin(user, eq(user.id, contracts.ownerUserId))
-    .where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), isNull(companies.archivedAt), sql`${contracts.renewalDate} is not null`, opts.contractId ? eq(contracts.id, opts.contractId) : undefined))
+    .where(and(eq(contracts.status, "active"), isNull(contracts.archivedAt), isNull(companies.archivedAt), sql`${contracts.renewalDate} is not null`, opts.contractId ? eq(contracts.id, opts.contractId) : undefined, opts.companyId ? eq(contracts.companyId, opts.companyId) : undefined))
     .orderBy(contracts.renewalDate, companies.name);
   if (!rows.length) return [];
   const contractIds = rows.map((r) => r.c.id);
@@ -91,7 +92,7 @@ export async function renewalQueue(asOf = new Date().toISOString().slice(0, 10),
   const deciderIds = [...new Set(rows.map((r) => r.c.renewalDecidedByUserId).filter((x): x is string => Boolean(x)))];
   const [lines, register, changes, deciders] = await Promise.all([
     db.select().from(contractLines).where(inArray(contractLines.contractId, contractIds)),
-    serviceRegisterRows(companyIds),
+    opts.register ?? serviceRegisterRows(companyIds),
     lineChangesFor(contractIds),
     deciderIds.length ? db.select({ id: user.id, name: user.name }).from(user).where(inArray(user.id, deciderIds)) : Promise.resolve([]),
   ]);

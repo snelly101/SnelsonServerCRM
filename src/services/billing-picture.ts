@@ -219,10 +219,10 @@ export type CompanyBillingPicture = {
   totals: { chargeMonthly: number; costMonthly: number | null; marginMonthly: number | null; billed: Billed; unknownCostLines: number; nextInvoiceOn: string | null; attention: number };
 };
 
-export async function companyBillingPicture(companyId: string, asOf = new Date().toISOString().slice(0, 10)): Promise<CompanyBillingPicture> {
+export async function companyBillingPicture(companyId: string, asOf = new Date().toISOString().slice(0, 10), shared: { register?: RegisterRow[] } = {}): Promise<CompanyBillingPicture> {
   const [rows, register] = await Promise.all([
     db.select().from(contracts).where(and(eq(contracts.companyId, companyId), isNull(contracts.archivedAt), inArray(contracts.status, ["active", "draft"]))).orderBy(asc(contracts.status), asc(contracts.name)),
-    serviceRegisterRows([companyId]),
+    shared.register ?? serviceRegisterRows([companyId]),
   ]);
   const ids = rows.map((c) => c.id);
   const [lines, disc, pending] = await Promise.all([linesOf(ids), ids.length ? db.select().from(billingDiscrepancies).where(and(eq(billingDiscrepancies.companyId, companyId), inArray(billingDiscrepancies.status, ["open", "accepted"]))) : Promise.resolve([]), pendingChangesOf(ids)]);

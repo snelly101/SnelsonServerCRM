@@ -1,8 +1,8 @@
 import { and, desc, eq, gte, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { companies, contractLines, contracts, invoiceDrafts, xeroInvoices } from "@/db/schema";
-import { previewBillingRun } from "./billing-run";
-import { serviceRegisterRows } from "./service-register";
+import { previewBillingRun, type BillingRunRow } from "./billing-run";
+import { serviceRegisterRows, type RegisterRow } from "./service-register";
 import { createdDraftsChangedInXero, listInvoiceDrafts } from "./xero";
 import { pax8InvoiceReconciliation } from "./pax8";
 
@@ -49,13 +49,13 @@ export type Finding = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export async function billingFindings(opts: { asOf?: string; staleDays?: number } = {}) {
+export async function billingFindings(opts: { asOf?: string; staleDays?: number; run?: BillingRunRow[]; register?: RegisterRow[] } = {}) {
   const asOf = opts.asOf ?? new Date().toISOString().slice(0, 10);
   const staleDays = opts.staleDays ?? 7;
   const findings: Finding[] = [];
 
   // 1 & 2. Register: unmapped services and overdue free reviews.
-  const register = await serviceRegisterRows(null);
+  const register = opts.register ?? (await serviceRegisterRows(null));
   for (const r of register) {
     if (r.state === "unmapped" && !r.pool)
       findings.push({ kind: "unmapped_service", severity: "amber", companyId: r.companyId, companyName: r.companyName, title: `${r.name} (${r.kind}, ${r.providerLabel})`, detail: r.quantity && r.quantity > 1 ? `${r.quantity} units` : null, amount: r.monthlyCost, currency: null, href: r.href });
@@ -81,14 +81,14 @@ export async function billingFindings(opts: { asOf?: string; staleDays?: number 
     findings.push({ kind: "covered_no_charge", severity: "red", companyId: l.companyId, companyName: l.companyName, title: `${l.description} on ${l.contractName}`, detail: l.contractStatus !== "active" ? `contract is ${l.contractStatus}` : "line quantity is 0", amount: null, currency: null, href: `/contracts/${l.contractId}` });
 
   // 4. Expected charges not yet drafted (what the billing run would propose today).
-  const run = await previewBillingRun(asOf);
+  const run = opts.run ?? (await previewBillingRun(asOf));
   for (const r of run) {
     if (r.skipReason || !r.items.length) continue;
     findings.push({ kind: "expected_missing", severity: r.missedCount ? "red" : "amber", companyId: r.companyId, companyName: r.companyName, title: `${r.contractName}: ${r.items.length} line period${r.items.length === 1 ? "" : "s"} due${r.missedCount ? `, ${r.missedCount} missed` : ""}`, detail: r.period ? `${r.period.periodStart} to ${r.period.periodEnd}` : null, amount: r.net, currency: null, href: `/billing/run?asOf=${asOf}` });
   }
 
   // 5. Drafts waiting too long.
-  const drafts = await listInvoiceDrafts("all");
+  const drafts = await listInvoiceDrafts("pending");
   const cutoff = Date.now() - staleDays * 86400000;
   for (const d of drafts) {
     if (!["draft", "failed", "approved"].includes(d.status) || d.createdAt.getTime() > cutoff) continue;
